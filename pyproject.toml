@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neurospectrum"
+version = "0.1.0"
+description = "Geometric and topological deep learning for spatiotemporal signatures in neural activity"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.22",
+    "scipy>=1.8",
+    "scikit-learn>=1.1",
+    "torch>=1.13",
+]
+
+[project.optional-dependencies]
+# Homology beyond H_0.  Without a backend the H_0 diagram is still computed
+# exactly from the Euclidean minimum spanning tree.
+topology = ["ripser>=0.6"]
+viz = ["matplotlib>=3.5", "seaborn>=0.12"]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools]
+packages = ["neurospectrum", "neurospectrum.data", "neurospectrum.spatial", "neurospectrum.temporal", "neurospectrum.utils", "trajectory_descriptors"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

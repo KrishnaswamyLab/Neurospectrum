@@ -1,0 +1,63 @@
+{
+  "kuramoto": {
+    "n_rows": 10,
+    "n_cols": 10,
+    "coupling_values": [0.0, 0.111, 0.222, 0.333, 0.444, 0.556, 0.667, 0.778, 0.889, 1.0],
+    "replicates_per_value": 10,
+    "n_steps": 2000,
+    "dt": 0.1,
+    "omega_mean": 1.0,
+    "omega_std": 0.1,
+    "phase_shift": 0.0,
+    "noise": 0.0,
+    "subsample": 5,
+    "observable": "sin",
+    "coupling": "graph",
+    "normalization": "auto",
+    "seed": 0
+  },
+  "scattering": {
+    "n_scales": 4,
+    "max_order": 2,
+    "modulus": true,
+    "lowpass": false,
+    "attention": "node_channel"
+  },
+  "tphate": {
+    "knn": 5,
+    "decay": 40,
+    "anisotropy": 1.0,
+    "t_diffusion": null,
+    "t_max": 100,
+    "max_lag": null,
+    "normalize_distances": true,
+    "n_components": 3
+  },
+  "training": {
+    "latent_dim": 8,
+    "hidden_dims": [512, 256],
+    "dropout": 0.1,
+    "epochs": 200,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "batch_size": 8,
+    "timepoints_per_batch": 128,
+    "lambda_tphate": 1.0,
+    "lambda_attention": 0.0,
+    "seed": 0,
+    "device": "auto"
+  },
+  "descriptors": {
+    "use_curvature": true,
+    "use_path_signature": true,
+    "use_betti": true,
+    "use_rnn": true,
+    "curvature_window_frac": 0.05,
+    "curvature_summary_bins": 16,
+    "signature_depth": 3,
+    "signature_dim": 3,
+    "betti_max_dim": 1,
+    "betti_resolution": 64,
+    "rnn_hidden_dim": 64
+  }
+}

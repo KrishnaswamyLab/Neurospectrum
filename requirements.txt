@@ -1,0 +1,16 @@
+# Core
+numpy>=1.22
+scipy>=1.8
+scikit-learn>=1.1
+torch>=1.13
+
+# Persistent homology beyond H_0 (optional but recommended).
+# Without it the H_0 diagram is still exact, computed from the Euclidean MST.
+ripser>=0.6
+
+# Plotting
+matplotlib>=3.5
+seaborn>=0.12
+
+# Tests
+pytest>=7.0
