@@ -34,52 +34,41 @@ from neurospectrum.config import ScatteringConfig
 from neurospectrum.data.graphs import lazy_random_walk
 
 
-def diffusion_wavelets(adjacency: np.ndarray, n_scales: int = 4) -> np.ndarray:
-    """Return the filter bank ``[Psi_0, ..., Psi_J]`` as a (J+1, N, N) array."""
+def diffusion_wavelets(
+    adjacency: np.ndarray,
+    n_scales: int = 4,
+    diffusion_times: Optional[List[int]] = None,
+) -> np.ndarray:
+    """Return graph diffusion wavelet filters as (F, N, N)."""
     if n_scales < 0:
         raise ValueError("n_scales must be >= 0")
+
     walk = lazy_random_walk(adjacency)
     identity = np.eye(walk.shape[0])
 
-    powers = {0: identity, 1: walk}
-    max_power = 2 ** n_scales
-    current = walk.copy()
-    exponent = 1
-    while exponent < max_power:
-        current = current @ current
-        exponent *= 2
-        powers[exponent] = current
+    if diffusion_times is None:
+        diffusion_times = [2 ** j for j in range(1, n_scales + 1)]
+    else:
+        diffusion_times = list(diffusion_times)
+        if any(not isinstance(t, (int, np.integer)) for t in diffusion_times):
+            raise ValueError("diffusion_times must contain integers")
+        if any(t < 2 for t in diffusion_times):
+            raise ValueError("Every diffusion time must be >= 2")
+        if any(
+            diffusion_times[i] >= diffusion_times[i + 1]
+            for i in range(len(diffusion_times) - 1)
+        ):
+            raise ValueError("diffusion_times must be strictly increasing")
 
     filters = [identity - walk]
-    for j in range(1, n_scales + 1):
-        filters.append(powers[2 ** (j - 1)] - powers[2 ** j])
+    previous_power = walk.copy()
+
+    for target_power in diffusion_times:
+        target_matrix = np.linalg.matrix_power(walk, target_power)
+        filters.append(previous_power - target_matrix)
+        previous_power = target_matrix
+
     return np.stack(filters)
-
-
-def scattering_channel_names(n_scales: int = 4, max_order: int = 2) -> List[str]:
-    """Human readable name of every output channel, in output order."""
-    names = ["S0"]
-    n_filters = n_scales + 1
-    if max_order >= 1:
-        names += [f"S1|psi{j}" for j in range(n_filters)]
-    if max_order >= 2:
-        names += [
-            f"S2|psi{j}->psi{jp}"
-            for j in range(n_filters)
-            for jp in range(j + 1, n_filters)
-        ]
-    return names
-
-
-def n_scattering_channels(n_scales: int = 4, max_order: int = 2) -> int:
-    n_filters = n_scales + 1
-    total = 1
-    if max_order >= 1:
-        total += n_filters
-    if max_order >= 2:
-        total += n_filters * (n_filters - 1) // 2
-    return total
-
 
 class GraphScattering(nn.Module):
     """Diffusion wavelet scattering transform of a time-varying graph signal.
@@ -110,18 +99,42 @@ class GraphScattering(nn.Module):
             setattr(config, key, value)
         self.config = config
 
-        filters = diffusion_wavelets(adjacency, config.n_scales)
+        diffusion_times = getattr(config, "diffusion_times", None)
+        filters = diffusion_wavelets(
+            adjacency,
+            config.n_scales,
+            diffusion_times=diffusion_times,
+        )
         self.register_buffer("filters", torch.as_tensor(filters, dtype=torch.float32))
 
         walk = lazy_random_walk(adjacency)
-        lowpass = np.linalg.matrix_power(walk, 2 ** config.n_scales)
+        lowpass_power = (
+            diffusion_times[-1]
+            if diffusion_times is not None and len(diffusion_times) > 0
+            else 2 ** config.n_scales
+        )
+        lowpass = np.linalg.matrix_power(walk, lowpass_power)
         self.register_buffer("lowpass", torch.as_tensor(lowpass, dtype=torch.float32))
 
         self.n_nodes = int(adjacency.shape[0])
-        self.n_channels = n_scattering_channels(config.n_scales, config.max_order)
-        self.channel_names = scattering_channel_names(
-            config.n_scales, config.max_order
-        )
+        n_filters = int(filters.shape[0])
+        self.n_channels = 1
+
+        if config.max_order >= 1:
+            self.n_channels += n_filters
+        if config.max_order >= 2:
+            self.n_channels += n_filters * (n_filters - 1) // 2
+
+        names = ["S0"]
+        if config.max_order >= 1:
+            names += [f"S1|psi{j}" for j in range(n_filters)]
+        if config.max_order >= 2:
+            names += [
+                f"S2|psi{j}->psi{jp}"
+                for j in range(n_filters)
+                for jp in range(j + 1, n_filters)
+            ]
+        self.channel_names = names
 
     @property
     def output_dim(self) -> int:
@@ -206,3 +219,43 @@ __all__ = [
     "flatten_coefficients",
     "unflatten_coefficients",
 ]
+
+
+
+def n_scattering_channels(
+    n_scales: int = 4,
+    max_order: int = 2,
+) -> int:
+    """Return the number of scattering output channels."""
+    n_filters = n_scales + 1
+    channels = 1
+
+    if max_order >= 1:
+        channels += n_filters
+
+    if max_order >= 2:
+        channels += n_filters * (n_filters - 1) // 2
+
+    return channels
+
+
+
+def scattering_channel_names(
+    n_scales: int = 4,
+    max_order: int = 2,
+) -> List[str]:
+    """Human readable name of every output channel."""
+    names = ["S0"]
+    n_filters = n_scales + 1
+
+    if max_order >= 1:
+        names += [f"S1|psi{j}" for j in range(n_filters)]
+
+    if max_order >= 2:
+        names += [
+            f"S2|psi{j}->psi{jp}"
+            for j in range(n_filters)
+            for jp in range(j + 1, n_filters)
+        ]
+
+    return names
